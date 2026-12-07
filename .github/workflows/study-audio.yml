@@ -22,11 +22,11 @@ jobs:
           const ctx={console,localStorage:{getItem(){return '{}'},setItem(){}},document:{getElementById(){return stub},querySelector(){return null}},window:{},navigator:{},alert(){},setTimeout(){},clearTimeout(){}};
           vm.createContext(ctx);
           vm.runInContext(script.replace(/\brender\(\);\s*$/,'')+'\n globalThis.audioData45={topics,lcQs,oldLC44,lcSegments};',ctx);
-          const a=ctx.audioData45, clips=new Set(a.topics.map(t=>t[1]));
-          for(let i=0;i<370;i++){let d=new Date(Date.UTC(2026,11,7+i)).toISOString().slice(0,10);for(let q of [...a.lcQs(d),...a.oldLC44(d)])for(let [t] of a.lcSegments(q))clips.add(t);}
+          const a=ctx.audioData45, clips=new Set(a.topics.map(t=>t[1])), tracks=new Map(); const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
+          for(let i=0;i<370;i++){let d=new Date(Date.UTC(2026,11,7+i)).toISOString().slice(0,10);for(let q of [...a.lcQs(d),...a.oldLC44(d)]){let parts=a.lcSegments(q);tracks.set(hash(JSON.stringify(parts)),parts);for(let [t] of parts)clips.add(t);}}
           fs.mkdirSync('audio',{recursive:true});
           for(let t of clips){let key=crypto.createHash('sha256').update(t).digest('hex');let out='audio/'+key+'.mp3';if(fs.existsSync(out))continue;cp.execFileSync('espeak-ng',['-v','en-us','-s','155','-w','/tmp/uf.wav','--',t]);cp.execFileSync('ffmpeg',['-loglevel','error','-y','-i','/tmp/uf.wav','-codec:a','libmp3lame','-b:a','48k',out]);}
-          console.log('Generated clips:',clips.size);
+          for(let [key,parts] of tracks){let out='audio/'+key+'.mp3';if(fs.existsSync(out))continue;let args=['-loglevel','error','-y'];let filters=[];parts.forEach(([t,ms],i)=>{args.push('-i','audio/'+hash(t)+'.mp3');filters.push('['+i+':a]apad=pad_dur='+ms/1000+'[a'+i+']')});args.push('-filter_complex',filters.join(';')+';'+parts.map((_,i)=>'[a'+i+']').join('')+'concat=n='+parts.length+':v=0:a=1[out]','-map','[out]','-b:a','48k',out);cp.execFileSync('ffmpeg',args);} console.log('Generated clips:',clips.size,'tracks:',tracks.size);
           JS
       - name: Save audio
         run: |
