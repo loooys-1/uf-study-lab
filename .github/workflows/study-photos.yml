@@ -1,0 +1,30 @@
+name: Store study photos
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/study-photos.yml'
+permissions:
+  contents: write
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: |
+          mkdir -p photos
+          for pair in office:5238014 park:8434708 cafe:34591523 station:5617352; do
+            name=${pair%:*}
+            id=${pair#*:}
+            curl --fail --location --retry 3 "https://images.pexels.com/photos/$id/pexels-photo-$id.jpeg?auto=compress&cs=tinysrgb&w=1000" -o "photos/$name.jpg"
+            file "photos/$name.jpg" | grep -q 'JPEG image'
+          done
+          git config user.name 'study-photos[bot]'
+          git config user.email 'study-photos@users.noreply.github.com'
+          git add photos
+          git diff --cached --quiet || git commit -m 'Store Part 1 JPEG photos locally'
+          git pull --rebase origin main
+          git push
